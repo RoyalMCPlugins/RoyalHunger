@@ -1,15 +1,26 @@
 package com.mystipixel.royalhunger;
 
+import com.mystipixel.royalcommon.config.BadYamlException;
+import com.mystipixel.royalcommon.config.ConfigFile;
+import com.mystipixel.royalcommon.config.MissingKeys;
+import com.mystipixel.royalcommon.util.StartupLock;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bstats.bukkit.Metrics;
 import org.bstats.charts.SimplePie;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Keeps the hunger bar full per world. No vanilla gamerule does this (peaceful also stops hostile
@@ -21,25 +32,41 @@ public final class RoyalHungerPlugin extends JavaPlugin {
     private static final int BSTATS_PLUGIN_ID = 32732;
 
     private static final List<String> SUBCOMMANDS = List.of("reload", "status");
+    private static final String BYPASS = "royalhunger.bypass";
 
     // Replaced wholesale on reload; volatile because the bStats charts read it off the main thread.
-    private volatile HungerSettings settings = HungerSettings.of("blacklist", true, List.of());
+    private volatile HungerSettings settings = HungerSettings.of("blacklist", false, List.of());
     private HungerListener listener;
     private MessageManager messages;
+    private ConfigFile config;
+    private StartupLock lock;
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        config = ConfigFile.of(this, "config.yml").build();
+        lock = new StartupLock(this);
         messages = new MessageManager(this);
-        reloadSettings();
+        try {
+            config.load();
+            addMissingKeys();
+            applySettings(getLogger()::warning);
+        } catch (BadYamlException e) {
+            // Never run on the shipped settings instead: they switch hunger off in every world.
+            lock.lock(e.getMessage());
+        }
         listener = new HungerListener(this);
         getServer().getPluginManager().registerEvents(listener, this);
         // Covers players already online when the plugin is enabled after startup (e.g. by a plugin manager).
-        topOffOnlinePlayers();
+        settleOnlinePlayers(Set.of(), true);
         getServer().getScheduler().runTaskTimer(this, listener::refreshOnlinePlayers,
                 HungerListener.REFRESH_TICKS, HungerListener.REFRESH_TICKS);
+        if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            new HungerExpansion(this).register();
+        }
         setupMetrics();
-        getLogger().info("RoyalHunger enabled: hunger disabled in " + settings.describeScope() + ".");
+        if (!isLocked()) {
+            getLogger().info("RoyalHunger enabled: hunger disabled in " + settings.describeScope() + ".");
+        }
     }
 
     @Override
@@ -49,21 +76,91 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         }
     }
 
-    public void reloadSettings() {
-        reloadConfig();
-        String mode = getConfig().getString("mode", "blacklist");
-        if (!HungerSettings.isKnownMode(mode)) {
-            getLogger().warning("mode '" + mode + "' is not 'blacklist' or 'whitelist', defaulting to blacklist.");
-        }
-        this.settings = HungerSettings.of(mode,
-                getConfig().getBoolean("full-saturation", true),
-                getConfig().getBoolean("allow-eating", true),
-                getConfig().getStringList("worlds"));
+    // Bukkit's own methods, pointed at the strictly parsed file so nothing falls back to the shipped settings.
+    @Override
+    public FileConfiguration getConfig() {
+        return config.yaml();
     }
 
-    /** Full saturation also grants fast saturated regen permanently, so it is a combat-balance choice. */
-    public boolean fullSaturation() {
-        return settings.fullSaturation();
+    @Override
+    public void reloadConfig() {
+        config.reload();
+    }
+
+    @Override
+    public void saveDefaultConfig() {
+        // ConfigFile.load() copies the file out
+    }
+
+    // puts settings that are newer than the admin's file into it, with their comments
+    private void addMissingKeys() {
+        try {
+            List<String> added = MissingKeys.in(config).apply().keys();
+            if (!added.isEmpty()) {
+                getLogger().info("Added new settings to config.yml with their default values: " + String.join(", ", added) + ".");
+            }
+        } catch (BadYamlException | IOException e) {
+            getLogger().warning("Could not add new settings to config.yml, so their defaults apply: " + e.getMessage());
+        }
+    }
+
+    /** Reads the settings from the loaded config.yml, reporting each value that can't be used. */
+    private void applySettings(Consumer<String> problems) {
+        String mode = getConfig().getString("mode", "blacklist");
+        if (!HungerSettings.isKnownMode(mode)) {
+            // at startup that is blacklist; on a reload, the mode that was running
+            problems.accept("mode '" + mode + "' is not 'blacklist' or 'whitelist', using " + settings.modeName() + ".");
+            mode = settings.modeName();
+        }
+        HungerSettings loaded = HungerSettings.of(mode,
+                getConfig().getBoolean("full-saturation", false),
+                getConfig().getBoolean("allow-eating", true),
+                stringList("worlds"),
+                stringList("eating-blacklist"));
+        String regen = getConfig().getString("natural-regen", "vanilla");
+        NaturalRegen naturalRegen = NaturalRegen.parse(regen);
+        if (naturalRegen == null) {
+            problems.accept("natural-regen '" + regen + "' is not 'vanilla', 'slow' or 'off', defaulting to vanilla.");
+        }
+        if (getConfig().isSet("world-rules") && !getConfig().isList("world-rules")) {
+            problems.accept("world-rules is not a list (each entry starts with '- worlds:'), so it is ignored.");
+        }
+        // one write, so the bStats thread never sees a half-built copy
+        this.settings = loaded.withNaturalRegen(naturalRegen)
+                .withWorldRules(WorldRule.parse(getConfig().getMapList("world-rules"), problems))
+                .withRestoreOnLeave(getConfig().getBoolean("restore-on-leave", false))
+                .withBypassPermission(getConfig().getBoolean("bypass-permission", false));
+        for (String name : loaded.eatingBlacklist()) {
+            Material material = Material.matchMaterial(name);
+            if (material == null) {
+                problems.accept("eating-blacklist entry '" + name + "' is not a known item.");
+            } else if (!material.isEdible()) {
+                problems.accept("eating-blacklist entry '" + name + "' is not a food, so it changes nothing.");
+            }
+        }
+        // a blank "eating-blacklist:" is dropped by the YAML loader, so the shipped list applies without showing
+        if (!getConfig().contains("eating-blacklist", true) && loaded.global().allowEating()) {
+            getLogger().info("config.yml has no eating-blacklist, so the default applies: "
+                    + String.join(", ", loaded.eatingBlacklist().stream().sorted().toList())
+                    + " never drop the bar. Add 'eating-blacklist: []' to let them be eaten.");
+        }
+    }
+
+    // also takes a single value ("worlds: world_hardcore"), which getStringList would read as an empty list
+    private List<String> stringList(String path) {
+        if (getConfig().isList(path)) {
+            return getConfig().getStringList(path);
+        }
+        String single = getConfig().getString(path);
+        return single == null || single.isBlank() || single.trim().equals("[]") ? List.of() : List.of(single);
+    }
+
+    /** Exact (non-glob) world names in the list that match no loaded world, a common typo source. */
+    List<String> unknownListedWorlds() {
+        return settings.exactWorldNames().stream()
+                .filter(name -> getServer().getWorlds().stream().noneMatch(w -> w.getName().equalsIgnoreCase(name)))
+                .sorted()
+                .toList();
     }
 
     HungerSettings settings() {
@@ -71,19 +168,72 @@ public final class RoyalHungerPlugin extends JavaPlugin {
     }
 
     public boolean hungerDisabledIn(World world) {
-        return world != null && settings.hungerDisabledIn(world.getName());
+        return world != null && !isLocked() && settings.hungerDisabledIn(world.getName());
     }
 
-    // a standing-still player gets no food event, so one who was low at reload or late enable stays low
-    private void topOffOnlinePlayers() {
+    /** Whether hunger is off for this player where they are now. */
+    public boolean manages(Player player) {
+        return manages(player, player.getWorld());
+    }
+
+    boolean manages(Player player, World world) {
+        return hungerDisabledIn(world) && !bypasses(player);
+    }
+
+    private boolean bypasses(Player player) {
+        return settings.bypassPermission() && player.hasPermission(BYPASS);
+    }
+
+    /** True while config.yml has not loaded since startup, so which worlds are listed is unknown. */
+    boolean isLocked() {
+        return lock.isLocked();
+    }
+
+    // A standing-still player gets no food event, so one who was low at reload or late enable stays low.
+    // The players in managed (or everyone) already had hunger off, so their bar isn't their own.
+    private void settleOnlinePlayers(Set<UUID> managed, boolean everyone) {
         for (Player player : getServer().getOnlinePlayers()) {
-            listener.topOff(player);
+            listener.settle(player, everyone || managed.contains(player.getUniqueId()));
+        }
+    }
+
+    private void reload(CommandSender sender) {
+        boolean wasLocked = isLocked();
+        Set<UUID> managed = getServer().getOnlinePlayers().stream()
+                .filter(this::manages).map(Player::getUniqueId).collect(Collectors.toSet());
+        boolean messagesOk = ConfigFile.reloadAll(sender, messages.file());
+        if (wasLocked && !config.file().exists()) {
+            // the admin threw the broken file away: put the default one back, as a restart would
+            try {
+                config.load();
+            } catch (BadYamlException e) {
+                getLogger().severe(e.getMessage());
+            }
+        }
+        if (!ConfigFile.reloadAll(sender, config)) {
+            return; // the settings from before, or the lock, stay as they were
+        }
+        applySettings(problem -> {
+            getLogger().warning(problem);
+            if (sender instanceof Player) {
+                messages.send(sender, "config-problem", "problem", problem);
+            }
+        });
+        lock.unlock();
+        settleOnlinePlayers(managed, wasLocked);
+        if (messagesOk) {
+            messages.send(sender, "reloaded", "scope", scope(settings));
+        }
+        List<String> unknown = unknownListedWorlds();
+        if (!unknown.isEmpty()) {
+            messages.send(sender, "unknown-worlds", "worlds", String.join(", ", unknown));
         }
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length != 1 || !SUBCOMMANDS.contains(args[0].toLowerCase(Locale.ROOT))) {
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if (!SUBCOMMANDS.contains(sub) || args.length > (sub.equals("status") ? 2 : 1)) {
             messages.send(sender, "usage", "label", label);
             return true;
         }
@@ -91,20 +241,31 @@ public final class RoyalHungerPlugin extends JavaPlugin {
             messages.send(sender, "no-permission");
             return true;
         }
-        if (args[0].equalsIgnoreCase("reload")) {
-            reloadSettings();
-            messages.reload();
-            topOffOnlinePlayers();
-            messages.send(sender, "reloaded", "scope", scope(settings));
-        } else {
-            status(sender);
+        if (sub.equals("reload")) {
+            reload(sender);
+            return true;
         }
+        Player target = sender instanceof Player self ? self : null;
+        if (args.length == 2) {
+            target = getServer().getPlayerExact(args[1]);
+            if (target == null) {
+                messages.send(sender, "player-not-found", "player", args[1]);
+                return true;
+            }
+        }
+        status(sender, target);
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1 || !sender.hasPermission("royalhunger.admin")) {
+        if (!sender.hasPermission("royalhunger.admin")) {
+            return List.of();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("status")) {
+            return null; // online player names
+        }
+        if (args.length != 1) {
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
@@ -112,22 +273,56 @@ public final class RoyalHungerPlugin extends JavaPlugin {
     }
 
     // the listed/not-listed line exposes the usual culprit: a world-name mismatch
-    private void status(CommandSender sender) {
-        HungerSettings s = settings;
-        messages.send(sender, "status.settings", "mode", s.modeName(), "count", String.valueOf(s.listedCount()),
-                "saturation", s.fullSaturation() ? messages.get("status.saturation-pinned")
-                        : messages.get("status.saturation-vanilla"));
-        messages.send(sender, "status.eating", "eating", s.allowEating() ? messages.get("status.eating-allowed")
-                : messages.get("status.eating-blocked"));
-        if (!(sender instanceof Player player)) {
+    private void status(CommandSender sender, Player target) {
+        String problem = lock.reason();
+        if (problem != null) {
+            messages.send(sender, "status.locked", "problem", problem);
             return;
         }
-        World world = player.getWorld();
-        boolean disabled = s.hungerDisabledIn(world.getName());
-        messages.send(sender, "status.world", "world", world.getName(),
-                "state", disabled ? messages.get("status.disabled") : messages.get("status.active"),
-                "listed", s.isListed(world.getName()) ? messages.get("status.listed") : messages.get("status.not-listed"),
-                "mode", s.modeName());
+        HungerSettings s = settings;
+        messages.send(sender, "status.settings", "mode", s.modeName(), "count", String.valueOf(s.listedCount()),
+                "saturation", saturation(s.global()));
+        messages.send(sender, "status.eating", "eating", eating(s.global()));
+        messages.send(sender, "status.regen", "regen", regen(s.global()));
+        if (target == null) {
+            return;
+        }
+        String world = target.getWorld().getName();
+        String state = s.hungerDisabledIn(world) ? messages.get("status.disabled") : messages.get("status.active");
+        String listed = s.isListed(world) ? messages.get("status.listed") : messages.get("status.not-listed");
+        if (target.equals(sender)) {
+            messages.send(sender, "status.world", "world", world, "state", state, "listed", listed, "mode", s.modeName());
+        } else {
+            messages.send(sender, "status.player", "player", target.getName(),
+                    "food", String.valueOf(target.getFoodLevel()),
+                    "value", String.format(Locale.ROOT, "%.1f", target.getSaturation()));
+            messages.send(sender, "status.player-world", "world", world, "state", state, "listed", listed,
+                    "mode", s.modeName());
+        }
+        HungerSettings.Rules rules = s.rulesIn(world);
+        if (s.hungerDisabledIn(world) && !rules.equals(s.global())) {
+            messages.send(sender, "status.rules", "saturation", saturation(rules), "eating", eating(rules),
+                    "regen", regen(rules));
+        }
+        if (bypasses(target)) {
+            messages.send(sender, "status.bypass", "player", target.getName());
+        }
+    }
+
+    private String saturation(HungerSettings.Rules rules) {
+        return rules.fullSaturation() ? messages.get("status.saturation-pinned") : messages.get("status.saturation-vanilla");
+    }
+
+    private String eating(HungerSettings.Rules rules) {
+        return rules.allowEating() ? messages.get("status.eating-allowed") : messages.get("status.eating-blocked");
+    }
+
+    private String regen(HungerSettings.Rules rules) {
+        return switch (rules.naturalRegen()) {
+            case VANILLA -> messages.get("status.regen-vanilla");
+            case SLOW -> messages.get("status.regen-slow");
+            case OFF -> messages.get("status.regen-off");
+        };
     }
 
     private String scope(HungerSettings s) {
@@ -142,8 +337,9 @@ public final class RoyalHungerPlugin extends JavaPlugin {
     private void setupMetrics() {
         Metrics metrics = new Metrics(this, BSTATS_PLUGIN_ID);
         metrics.addCustomChart(new SimplePie("mode", () -> settings.modeName()));
-        metrics.addCustomChart(new SimplePie("full_saturation", () -> String.valueOf(settings.fullSaturation())));
+        metrics.addCustomChart(new SimplePie("full_saturation", () -> String.valueOf(settings.global().fullSaturation())));
         metrics.addCustomChart(new SimplePie("worlds_listed", () -> String.valueOf(settings.listedCount())));
+        metrics.addCustomChart(new SimplePie("natural_regen", () -> settings.global().naturalRegen().configName()));
     }
 
 }

@@ -1,11 +1,12 @@
 package com.mystipixel.royalhunger;
 
+import com.mystipixel.royalcommon.config.BadYamlException;
+import com.mystipixel.royalcommon.config.ConfigFile;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.plugin.Plugin;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -18,28 +19,38 @@ import java.nio.charset.StandardCharsets;
  */
 final class MessageManager {
 
-    private final JavaPlugin plugin;
-    private volatile YamlConfiguration messages;
+    private final ConfigFile file;
+    private YamlConfiguration shipped;
 
-    MessageManager(JavaPlugin plugin) {
-        this.plugin = plugin;
-        reload();
+    MessageManager(Plugin plugin) {
+        this.file = ConfigFile.of(plugin, "messages.yml").build();
+        try {
+            file.load();
+        } catch (BadYamlException e) {
+            // only chat text: carry on with the shipped lines until the file is fixed and reloaded
+            plugin.getLogger().severe(e.getMessage() + ". The built-in messages are used until it is fixed and reloaded.");
+            useShipped(plugin);
+        }
     }
 
-    public void reload() {
-        File file = new File(plugin.getDataFolder(), "messages.yml");
-        if (!file.exists()) {
-            plugin.saveResource("messages.yml", false);
-        }
-        YamlConfiguration loaded = YamlConfiguration.loadConfiguration(file);
+    private void useShipped(Plugin plugin) {
         try (InputStream in = plugin.getResource("messages.yml")) {
             if (in != null) {
-                loaded.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+                shipped = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        this.messages = loaded;
+    }
+
+    ConfigFile file() {
+        return file;
+    }
+
+    // the shipped copy steps in only until messages.yml has loaded once
+    private String raw(String key) {
+        YamlConfiguration loaded = file.yaml();
+        return shipped != null && !file.fromFile() ? shipped.getString(key) : loaded.getString(key);
     }
 
     /**
@@ -47,7 +58,7 @@ final class MessageManager {
      * without %). Colour codes are applied before the values go in, so a value's own text is never recoloured.
      */
     public String get(String key, String... replacements) {
-        String raw = messages.getString(key);
+        String raw = raw(key);
         return raw == null ? "" : fill(ChatColor.translateAlternateColorCodes('&', raw), replacements);
     }
 

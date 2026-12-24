@@ -4,13 +4,18 @@ main: com.mystipixel.royalhunger.RoyalHungerPlugin
 api-version: '26.2'
 author: Mystipixel
 description: Keeps players' hunger bar full so food never drains, with per-world whitelist/blacklist control.
+softdepend:
+  - PlaceholderAPI
 commands:
   royalhunger:
     description: RoyalHunger admin tools.
-    usage: /royalhunger <reload|status>
+    usage: /royalhunger <reload|status [player]>
     # nohunger kept as an alias so existing commands and scripts still work after the rename.
     aliases: [nohunger, nh, rh]
 permissions:
   royalhunger.admin:
     description: Use /royalhunger reload and /royalhunger status.
     default: op
+  royalhunger.bypass:
+    description: Keep normal hunger everywhere. Only used when bypass-permission is true in config.yml.
+    default: false

@@ -10,14 +10,26 @@
 #                (every other world keeps normal vanilla hunger)
 mode: blacklist
 
-# Whether to ALSO keep saturation topped up wherever hunger is disabled.
-#   true  - saturation is refilled whenever the food bar would drop, so players
-#           effectively always have the FAST (saturated) health regeneration.
-#           Right for a hub; on a world with combat it is free max-speed healing.
+# Whether to ALSO keep saturation full wherever hunger is disabled.
 #   false - only the food bar is pinned at 20. Hunger still never drains and
 #           nobody has to eat, but health regenerates at vanilla's slower
-#           food-level rate - the combat-balance middle ground.
-full-saturation: true
+#           food-level rate - the combat-balance middle ground. (Default.)
+#   true  - saturation is held full as well, so players always have the FAST
+#           (saturated) health regeneration, even while taking damage.
+#           Right for a hub; on a world with combat it is free max-speed healing.
+# Plugins that change healing or hunger (for example libreforge effects such as
+# hunger_multiplier or lose_hunger) are overridden where hunger is disabled: the
+# bar is set back to 20 whenever they would lower it.
+full-saturation: false
+
+# How much the full food bar heals where hunger is disabled. Useful when health
+# regeneration comes from stats (EcoSkills and the like) and the pinned bar
+# shouldn't add vanilla healing on top.
+#   vanilla - normal vanilla healing (fast while saturation lasts). (Default.)
+#   slow    - at most 1 HP every 4 seconds, vanilla's rate without saturation.
+#   off     - no healing from the food bar. Potions, beacons, golden apples,
+#             stats and other plugins still heal.
+natural-regen: vanilla
 
 # Whether players can still eat where hunger is disabled.
 # The client refuses to start eating most foods on a full bar (20), which blocks
@@ -32,10 +44,45 @@ full-saturation: true
 #   false - the bar is always pinned at 20; only always-edible foods can be eaten.
 allow-eating: true
 
+# Foods that never drop the bar to 19, so holding right-click with them along a
+# farm row plants them instead of eating them. A food on this list still can be
+# eaten if a plugin changed its food or consumable component (a custom buff food
+# built on a carrot, say); a custom item that only reuses the vanilla food, such
+# as a compacted "enchanted carrot", stays uneaten. Item names, case-insensitive.
+# Use [] to let every food be eaten (a blank value brings back this default list).
+eating-blacklist:
+  - carrot
+  - potato
+  - sweet_berries
+  - glow_berries
+
 # World names, one per line (case-insensitive). Empty list + blacklist = hunger off everywhere.
 # * matches any run of characters, e.g. garden_* covers garden_1, garden_spawn, ...
 worlds: []
 #  - world_hardcore
 #  - some_other_world
 #  - garden_*
+
+# Settings that differ in some worlds where hunger is disabled. Each entry names
+# its worlds (* works here too) and any of full-saturation, allow-eating and
+# natural-regen. What an entry doesn't mention comes from the next entry that
+# lists the world, then from the settings above. This doesn't switch hunger on
+# or off; 'mode' and 'worlds' do that.
+world-rules: []
+#  - worlds: [hub, spawn]
+#    full-saturation: true
+#  - worlds: garden_*
+#    allow-eating: false
+#    natural-regen: slow
+
+# What happens to a player's own hunger when they visit a world where it is
+# disabled and go back to one with normal hunger.
+#   false - they come back with a full bar. (Default.)
+#   true  - they come back as hungry as they left, so a trip to the hub isn't a
+#           free meal. Remembered through relogs; dying resets it as in vanilla.
+restore-on-leave: false
+
+# true - players with the permission royalhunger.bypass keep normal hunger
+#        everywhere. Off by default, as a '*' permission includes it.
+bypass-permission: false
 
