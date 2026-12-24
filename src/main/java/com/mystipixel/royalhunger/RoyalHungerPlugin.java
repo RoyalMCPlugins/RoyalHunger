@@ -61,6 +61,12 @@ public final class RoyalHungerPlugin extends JavaPlugin {
                 getConfig().getBoolean("allow-eating", true),
                 stringList("worlds"),
                 stringList("eating-blacklist"));
+        String regen = getConfig().getString("natural-regen", "vanilla");
+        NaturalRegen naturalRegen = NaturalRegen.parse(regen);
+        if (naturalRegen == null) {
+            getLogger().warning("natural-regen '" + regen + "' is not 'vanilla', 'slow' or 'off', defaulting to vanilla.");
+        }
+        this.settings = settings.withNaturalRegen(naturalRegen);
         for (String name : settings.eatingBlacklist()) {
             Material material = Material.matchMaterial(name);
             if (material == null) {
@@ -157,6 +163,12 @@ public final class RoyalHungerPlugin extends JavaPlugin {
                         : messages.get("status.saturation-vanilla"));
         messages.send(sender, "status.eating", "eating", s.allowEating() ? messages.get("status.eating-allowed")
                 : messages.get("status.eating-blocked"));
+        String regen = switch (s.naturalRegen()) {
+            case VANILLA -> messages.get("status.regen-vanilla");
+            case SLOW -> messages.get("status.regen-slow");
+            case OFF -> messages.get("status.regen-off");
+        };
+        messages.send(sender, "status.regen", "regen", regen);
         if (!(sender instanceof Player player)) {
             return;
         }
@@ -182,6 +194,7 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         metrics.addCustomChart(new SimplePie("mode", () -> settings.modeName()));
         metrics.addCustomChart(new SimplePie("full_saturation", () -> String.valueOf(settings.fullSaturation())));
         metrics.addCustomChart(new SimplePie("worlds_listed", () -> String.valueOf(settings.listedCount())));
+        metrics.addCustomChart(new SimplePie("natural_regen", () -> settings.naturalRegen().configName()));
     }
 
 }
