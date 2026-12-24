@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,17 +45,18 @@ class EatingBlacklistTest {
     @Test
     void exactWorldNamesLeaveOutGlobs() {
         HungerSettings s = HungerSettings.of("blacklist", false, List.of("Hub", "garden_*"));
-        assertEquals(List.of("hub"), s.exactWorldNames());
+        assertEquals(Set.of("hub"), s.exactWorldNames());
     }
 
-    // Victor's decision (2026-12-23): fresh installs ship without pinned saturation; the plantable
-    // foods are blacklisted so farming doesn't eat them.
     @Test
     void shippedConfigHasSaturationOffAndPlantablesBlacklisted() throws IOException, InvalidConfigurationException {
         YamlConfiguration config = new YamlConfiguration();
         config.loadFromString(Files.readString(Path.of("src", "main", "resources", "config.yml")));
         assertFalse(config.getBoolean("full-saturation", true));
         assertTrue(config.getBoolean("allow-eating", false));
+        assertFalse(config.getBoolean("restore-on-leave", true));
+        assertFalse(config.getBoolean("bypass-permission", true));
+        assertTrue(config.isList("world-rules") && config.getMapList("world-rules").isEmpty());
         assertEquals(List.of("carrot", "potato", "sweet_berries", "glow_berries"), config.getStringList("eating-blacklist"));
     }
 }

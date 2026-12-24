@@ -25,6 +25,9 @@ enum NaturalRegen {
         if (value == null || value.isBlank()) {
             return null;
         }
+        if (value.trim().equalsIgnoreCase("false")) {
+            return OFF; // YAML reads an unquoted off as the boolean false
+        }
         try {
             return valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {

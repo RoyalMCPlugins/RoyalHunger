@@ -2,10 +2,13 @@
 # A key missing from this file falls back to the plugin's built-in default.
 # Set a line to "" to hide it.
 
-usage: "&eRoyalHunger&7: /%label% &ereload&7|&estatus"
+usage: "&eRoyalHunger&7: /%label% &ereload&7|&estatus &7[player]"
 no-permission: "&cYou don't have permission to do that."
+player-not-found: "&cNo player named %player% is online."
 # %scope% is one of the scope lines below
 reloaded: "&aRoyalHunger reloaded: hunger disabled in %scope%."
+# after a reload, for each value in config.yml that can't be used; %problem% says which and why
+config-problem: "&e%problem%"
 # after a reload, for listed world names (without *) that match no loaded world; %worlds% is the list
 unknown-worlds: "&eNo loaded world is named: &f%worlds%&e. Check the spelling, or ignore this if they load later."
 
@@ -37,3 +40,11 @@ status:
   active: "&cactive"
   listed: "listed"
   not-listed: "not listed"
+  # /royalhunger status <player>. %food% and %value% are the player's food level and saturation.
+  player: "&f%player%&7: food &f%food%&7, saturation &f%value%&7."
+  player-world: "&7Their world (&f%world%&7): hunger is %state%&7, %listed% in the %mode%."
+  # Shown when world-rules change something in that world.
+  rules: "&7World rules there: saturation %saturation%&7, eating %eating%&7, healing %regen%&7."
+  bypass: "&f%player% &7has royalhunger.bypass, so their hunger is normal everywhere."
+  # Shown instead of everything else when config.yml was broken at startup. %problem% names the file and line.
+  locked: "&cRoyalHunger is locked: %problem%. No food bar drops or is topped up until it is fixed and reloaded."

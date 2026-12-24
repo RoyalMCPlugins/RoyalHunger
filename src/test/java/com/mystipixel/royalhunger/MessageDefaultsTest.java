@@ -92,7 +92,7 @@ class MessageDefaultsTest {
     @Test
     void bundledDefaultsRenderTheTextTheCommandSentBefore() throws IOException {
         YamlConfiguration shipped = load();
-        assertEquals("§eRoyalHunger§7: /" + "rh" + " §ereload§7|§estatus", render(shipped, "usage", "label", "rh"));
+        assertEquals("§eRoyalHunger§7: /" + "rh" + " §ereload§7|§estatus §7[player]", render(shipped, "usage", "label", "rh"));
         assertEquals("§cYou don't have permission to do that.", render(shipped, "no-permission"));
         assertEquals("§aRoyalHunger reloaded: hunger disabled in " + "all worlds except 2 blacklisted" + ".",
                 render(shipped, "reloaded", "scope", render(shipped, "scope.all-except", "count", "2")));
