@@ -25,9 +25,13 @@ listed. A server that wants vanilla hunger everywhere except its hub uses `white
 listed.
 
 Players in an affected world keep a full food bar, so they can always sprint and never need to eat. By
-default saturation is kept topped up as well, which means permanent fast (saturated) health
-regeneration; set `full-saturation: false` to keep the bar full but let health regenerate at vanilla's
-slower rate. That is the better choice for a world with combat.
+default only the bar is held, so health regenerates at vanilla's slower food-level rate, the better
+choice for a world with combat. Set `full-saturation: true` to hold saturation full as well, which
+means permanent fast (saturated) health regeneration, even while taking damage. That suits a hub.
+
+Where hunger is disabled, the bar is set back to 20 whenever anything would lower it, so other
+plugins' hunger effects (for example libreforge's `hunger_multiplier` or `lose_hunger`) have no effect
+there.
 
 ### Eating
 
@@ -42,6 +46,11 @@ fruit, honey, milk) work either way.
 A food that is only carried, in the main hand or the off-hand, leaves the bar at 20, so fast saturated
 regeneration is kept. It pauses (health regenerates at vanilla's slow rate) only during the moments a
 player is actually eating. Set `allow-eating: false` to keep the bar pinned at 20 at all times.
+
+Foods listed in `eating-blacklist` never drop the bar, so holding right-click with carrots, potatoes or
+berries along a farm row plants them instead of eating them (that is the default list). A listed food is
+still edible when a plugin changed its food or consumable component, so a custom buff food built on a
+carrot works, while a compacted crop item that only reuses the vanilla carrot stays uneaten.
 
 Players are topped off when they join, respawn, change world, and when the config is reloaded.
 
@@ -71,13 +80,16 @@ royalhunger.admin   default: op   /royalhunger reload, /royalhunger status
 # whitelist - hunger off ONLY in the worlds listed
 mode: blacklist
 
-# true  - also keep saturation full (permanent fast health regeneration)
 # false - keep only the food bar full (vanilla-speed regeneration)
-full-saturation: true
+# true  - also hold saturation full (permanent fast health regeneration)
+full-saturation: false
 
 # true  - drop the bar to 19 while a player eats, so buff foods can be eaten
 # false - always pin at 20 (only always-edible foods can be eaten)
 allow-eating: true
+
+# foods that never drop the bar (planted, not eaten), unless a plugin made them a custom food
+eating-blacklist: [carrot, potato, sweet_berries, glow_berries]
 
 # World names, case-insensitive. Empty list + blacklist = hunger off everywhere.
 # * is a wildcard: garden_* matches garden_1, garden_spawn, ...
@@ -85,7 +97,13 @@ worlds: []
 ```
 
 World names are matched case-insensitively, `*` matches any run of characters, and the list is re-read by `/royalhunger reload` without a
-restart.
+restart. A single world can also be given as `worlds: world_hardcore`. After a reload, names without `*`
+that match no loaded world are listed, to catch typos.
+
+Upgrading from an earlier version: a `config.yml` that sets `full-saturation: true` keeps it, and new
+installs start with it off (a file with no `full-saturation` line now means off). An older `config.yml`
+has no `eating-blacklist` line, so the default list applies and the plugin says so in the log at
+startup; add `eating-blacklist: []` to let every food be eaten as before.
 
 The command output is in `messages.yml`. A line missing from your copy uses the plugin's built-in default.
 

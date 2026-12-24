@@ -20,22 +20,29 @@ final class HungerSettings {
     private final boolean allowEating;      // drop to 19 while a player tries to eat, so the food can be eaten
     private final Set<String> worlds;       // lower-cased world names
     private final List<Pattern> patterns;   // entries containing *, as patterns
+    private final Set<String> eatingBlacklist; // lower-cased material keys, without the minecraft: namespace
 
     private HungerSettings(boolean whitelist, boolean fullSaturation, boolean allowEating, Set<String> worlds,
-                           List<Pattern> patterns) {
+                           List<Pattern> patterns, Set<String> eatingBlacklist) {
         this.whitelist = whitelist;
         this.fullSaturation = fullSaturation;
         this.allowEating = allowEating;
         this.worlds = Set.copyOf(worlds);
         this.patterns = List.copyOf(patterns);
+        this.eatingBlacklist = Set.copyOf(eatingBlacklist);
     }
 
     static HungerSettings of(String mode, boolean fullSaturation, Collection<String> worldNames) {
         return of(mode, fullSaturation, true, worldNames);
     }
 
-    // anything other than "whitelist" (case-insensitive) is blacklist, the safe default
     static HungerSettings of(String mode, boolean fullSaturation, boolean allowEating, Collection<String> worldNames) {
+        return of(mode, fullSaturation, allowEating, worldNames, List.of());
+    }
+
+    // anything other than "whitelist" (case-insensitive) is blacklist, the safe default
+    static HungerSettings of(String mode, boolean fullSaturation, boolean allowEating, Collection<String> worldNames,
+                             Collection<String> eatingBlacklist) {
         Set<String> worlds = new HashSet<>();
         Set<String> globs = new HashSet<>();
         List<Pattern> patterns = new ArrayList<>();
@@ -51,7 +58,23 @@ final class HungerSettings {
             }
         }
         worlds.addAll(globs);
-        return new HungerSettings(isWhitelist(mode), fullSaturation, allowEating, worlds, patterns);
+        Set<String> noEating = new HashSet<>();
+        for (String m : eatingBlacklist) {
+            String key = materialKey(m);
+            if (key != null) {
+                noEating.add(key);
+            }
+        }
+        return new HungerSettings(isWhitelist(mode), fullSaturation, allowEating, worlds, patterns, noEating);
+    }
+
+    /** "minecraft:Sweet_Berries " and "SWEET_BERRIES" both become "sweet_berries"; blank gives null. */
+    static String materialKey(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        String key = name.trim().toLowerCase(Locale.ROOT);
+        return key.startsWith("minecraft:") ? key.substring("minecraft:".length()) : key;
     }
 
     // * matches any run of characters; everything else is literal
@@ -93,9 +116,23 @@ final class HungerSettings {
         return allowEating;
     }
 
+    /** Whether a food of this material (its key, e.g. "carrot") is kept from opening the eating window. */
+    boolean eatingBlacklisted(String materialKey) {
+        return materialKey != null && eatingBlacklist.contains(materialKey);
+    }
+
+    Set<String> eatingBlacklist() {
+        return eatingBlacklist;
+    }
+
     /** The food level to hold a player at where hunger is disabled. */
     int pinnedFoodLevel(boolean tryingToEat) {
         return allowEating && tryingToEat ? EDIBLE_FOOD : FULL_FOOD;
+    }
+
+    /** Listed names without a *, lower-cased. */
+    List<String> exactWorldNames() {
+        return worlds.stream().filter(w -> w.indexOf('*') < 0).toList();
     }
 
     int listedCount() {

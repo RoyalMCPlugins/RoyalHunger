@@ -10,14 +10,17 @@
 #                (every other world keeps normal vanilla hunger)
 mode: blacklist
 
-# Whether to ALSO keep saturation topped up wherever hunger is disabled.
-#   true  - saturation is refilled whenever the food bar would drop, so players
-#           effectively always have the FAST (saturated) health regeneration.
-#           Right for a hub; on a world with combat it is free max-speed healing.
+# Whether to ALSO keep saturation full wherever hunger is disabled.
 #   false - only the food bar is pinned at 20. Hunger still never drains and
 #           nobody has to eat, but health regenerates at vanilla's slower
-#           food-level rate - the combat-balance middle ground.
-full-saturation: true
+#           food-level rate - the combat-balance middle ground. (Default.)
+#   true  - saturation is held full as well, so players always have the FAST
+#           (saturated) health regeneration, even while taking damage.
+#           Right for a hub; on a world with combat it is free max-speed healing.
+# Plugins that change healing or hunger (for example libreforge effects such as
+# hunger_multiplier or lose_hunger) are overridden where hunger is disabled: the
+# bar is set back to 20 whenever they would lower it.
+full-saturation: false
 
 # Whether players can still eat where hunger is disabled.
 # The client refuses to start eating most foods on a full bar (20), which blocks
@@ -31,6 +34,18 @@ full-saturation: true
 #           regenerates at vanilla's slow rate instead of the fast saturated rate.
 #   false - the bar is always pinned at 20; only always-edible foods can be eaten.
 allow-eating: true
+
+# Foods that never drop the bar to 19, so holding right-click with them along a
+# farm row plants them instead of eating them. A food on this list still can be
+# eaten if a plugin changed its food or consumable component (a custom buff food
+# built on a carrot, say); a custom item that only reuses the vanilla food, such
+# as a compacted "enchanted carrot", stays uneaten. Item names, case-insensitive.
+# Use [] to let every food be eaten (a blank value brings back this default list).
+eating-blacklist:
+  - carrot
+  - potato
+  - sweet_berries
+  - glow_berries
 
 # World names, one per line (case-insensitive). Empty list + blacklist = hunger off everywhere.
 # * matches any run of characters, e.g. garden_* covers garden_1, garden_spawn, ...

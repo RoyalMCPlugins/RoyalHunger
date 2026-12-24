@@ -1,5 +1,6 @@
 package com.mystipixel.royalhunger;
 
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -23,7 +24,7 @@ public final class RoyalHungerPlugin extends JavaPlugin {
     private static final List<String> SUBCOMMANDS = List.of("reload", "status");
 
     // Replaced wholesale on reload; volatile because the bStats charts read it off the main thread.
-    private volatile HungerSettings settings = HungerSettings.of("blacklist", true, List.of());
+    private volatile HungerSettings settings = HungerSettings.of("blacklist", false, List.of());
     private HungerListener listener;
     private MessageManager messages;
 
@@ -56,9 +57,42 @@ public final class RoyalHungerPlugin extends JavaPlugin {
             getLogger().warning("mode '" + mode + "' is not 'blacklist' or 'whitelist', defaulting to blacklist.");
         }
         this.settings = HungerSettings.of(mode,
-                getConfig().getBoolean("full-saturation", true),
+                getConfig().getBoolean("full-saturation", false),
                 getConfig().getBoolean("allow-eating", true),
-                getConfig().getStringList("worlds"));
+                stringList("worlds"),
+                stringList("eating-blacklist"));
+        for (String name : settings.eatingBlacklist()) {
+            Material material = Material.matchMaterial(name);
+            if (material == null) {
+                getLogger().warning("eating-blacklist entry '" + name + "' is not a known item.");
+            } else if (!material.isEdible()) {
+                getLogger().warning("eating-blacklist entry '" + name + "' is not a food, so it changes nothing.");
+            }
+        }
+        // a config.yml from before the list existed gets the shipped list without showing it; a blank
+        // "eating-blacklist:" is dropped by the YAML loader, so it lands here too
+        if (!getConfig().contains("eating-blacklist", true) && settings.allowEating()) {
+            getLogger().info("config.yml has no eating-blacklist, so the default applies: "
+                    + String.join(", ", settings.eatingBlacklist().stream().sorted().toList())
+                    + " never drop the bar. Add 'eating-blacklist: []' to let them be eaten.");
+        }
+    }
+
+    // also takes a single value ("worlds: world_hardcore"), which getStringList would read as an empty list
+    private List<String> stringList(String path) {
+        if (getConfig().isList(path)) {
+            return getConfig().getStringList(path);
+        }
+        String single = getConfig().getString(path);
+        return single == null || single.isBlank() || single.trim().equals("[]") ? List.of() : List.of(single);
+    }
+
+    /** Exact (non-glob) world names in the list that match no loaded world, a common typo source. */
+    List<String> unknownListedWorlds() {
+        return settings.exactWorldNames().stream()
+                .filter(name -> getServer().getWorlds().stream().noneMatch(w -> w.getName().equalsIgnoreCase(name)))
+                .sorted()
+                .toList();
     }
 
     /** Full saturation also grants fast saturated regen permanently, so it is a combat-balance choice. */
@@ -96,6 +130,10 @@ public final class RoyalHungerPlugin extends JavaPlugin {
             messages.reload();
             topOffOnlinePlayers();
             messages.send(sender, "reloaded", "scope", scope(settings));
+            List<String> unknown = unknownListedWorlds();
+            if (!unknown.isEmpty()) {
+                messages.send(sender, "unknown-worlds", "worlds", String.join(", ", unknown));
+            }
         } else {
             status(sender);
         }
