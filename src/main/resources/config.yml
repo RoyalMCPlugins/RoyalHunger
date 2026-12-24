@@ -63,3 +63,26 @@ worlds: []
 #  - some_other_world
 #  - garden_*
 
+# Settings that differ in some worlds where hunger is disabled. Each entry names
+# its worlds (* works here too) and any of full-saturation, allow-eating and
+# natural-regen. What an entry doesn't mention comes from the next entry that
+# lists the world, then from the settings above. This doesn't switch hunger on
+# or off; 'mode' and 'worlds' do that.
+world-rules: []
+#  - worlds: [hub, spawn]
+#    full-saturation: true
+#  - worlds: garden_*
+#    allow-eating: false
+#    natural-regen: slow
+
+# What happens to a player's own hunger when they visit a world where it is
+# disabled and go back to one with normal hunger.
+#   false - they come back with a full bar. (Default.)
+#   true  - they come back as hungry as they left, so a trip to the hub isn't a
+#           free meal. Remembered through relogs; dying resets it as in vanilla.
+restore-on-leave: false
+
+# true - players with the permission royalhunger.bypass keep normal hunger
+#        everywhere. Off by default, as a '*' permission includes it.
+bypass-permission: false
+

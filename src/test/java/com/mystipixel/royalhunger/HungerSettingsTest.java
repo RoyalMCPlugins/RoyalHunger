@@ -73,27 +73,27 @@ class HungerSettingsTest {
 
     @Test
     void fullSaturationIsCarriedThrough() {
-        assertFalse(HungerSettings.of("blacklist", false, List.of()).fullSaturation());
+        assertFalse(HungerSettings.of("blacklist", false, List.of()).global().fullSaturation());
     }
 
     @Test
     void allowEatingHoldsTheBarAt19OnlyWhileTryingToEat() {
         HungerSettings s = HungerSettings.of("blacklist", true, true, List.of());
-        assertTrue(s.allowEating());
-        assertEquals(19, s.pinnedFoodLevel(true));
-        assertEquals(20, s.pinnedFoodLevel(false));
+        assertTrue(s.global().allowEating());
+        assertEquals(19, s.global().pinnedFoodLevel(true));
+        assertEquals(20, s.global().pinnedFoodLevel(false));
     }
 
     @Test
     void withEatingOffTheBarStaysAt20() {
         HungerSettings s = HungerSettings.of("blacklist", true, false, List.of());
-        assertEquals(20, s.pinnedFoodLevel(true));
-        assertEquals(20, s.pinnedFoodLevel(false));
+        assertEquals(20, s.global().pinnedFoodLevel(true));
+        assertEquals(20, s.global().pinnedFoodLevel(false));
     }
 
     @Test
     void eatingIsAllowedByDefault() {
-        assertTrue(HungerSettings.of("blacklist", true, List.of()).allowEating());
+        assertTrue(HungerSettings.of("blacklist", true, List.of()).global().allowEating());
     }
 
     // 19 must stay at or above vanilla's slow-regen threshold of 18
