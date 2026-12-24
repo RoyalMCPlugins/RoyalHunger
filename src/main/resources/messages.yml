@@ -6,6 +6,8 @@ usage: "&eRoyalHunger&7: /%label% &ereload&7|&estatus"
 no-permission: "&cYou don't have permission to do that."
 # %scope% is one of the scope lines below
 reloaded: "&aRoyalHunger reloaded: hunger disabled in %scope%."
+# after a reload, for listed world names (without *) that match no loaded world; %worlds% is the list
+unknown-worlds: "&eNo loaded world is named: &f%worlds%&e. Check the spelling, or ignore this if they load later."
 
 # Where hunger is disabled, by mode and whether the worlds list is empty.
 scope:
