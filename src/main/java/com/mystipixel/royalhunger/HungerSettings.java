@@ -21,15 +21,27 @@ final class HungerSettings {
     private final Set<String> worlds;       // lower-cased world names
     private final List<Pattern> patterns;   // entries containing *, as patterns
     private final Set<String> eatingBlacklist; // lower-cased material keys, without the minecraft: namespace
+    private final NaturalRegen naturalRegen;   // healing from the pinned bar
 
     private HungerSettings(boolean whitelist, boolean fullSaturation, boolean allowEating, Set<String> worlds,
-                           List<Pattern> patterns, Set<String> eatingBlacklist) {
+                           List<Pattern> patterns, Set<String> eatingBlacklist, NaturalRegen naturalRegen) {
         this.whitelist = whitelist;
         this.fullSaturation = fullSaturation;
         this.allowEating = allowEating;
         this.worlds = Set.copyOf(worlds);
         this.patterns = List.copyOf(patterns);
         this.eatingBlacklist = Set.copyOf(eatingBlacklist);
+        this.naturalRegen = naturalRegen;
+    }
+
+    /** A copy with another natural-regen mode; null keeps vanilla. */
+    HungerSettings withNaturalRegen(NaturalRegen mode) {
+        return new HungerSettings(whitelist, fullSaturation, allowEating, worlds, patterns, eatingBlacklist,
+                mode == null ? NaturalRegen.VANILLA : mode);
+    }
+
+    NaturalRegen naturalRegen() {
+        return naturalRegen;
     }
 
     static HungerSettings of(String mode, boolean fullSaturation, Collection<String> worldNames) {
@@ -65,7 +77,8 @@ final class HungerSettings {
                 noEating.add(key);
             }
         }
-        return new HungerSettings(isWhitelist(mode), fullSaturation, allowEating, worlds, patterns, noEating);
+        return new HungerSettings(isWhitelist(mode), fullSaturation, allowEating, worlds, patterns, noEating,
+                NaturalRegen.VANILLA);
     }
 
     /** "minecraft:Sweet_Berries " and "SWEET_BERRIES" both become "sweet_berries"; blank gives null. */

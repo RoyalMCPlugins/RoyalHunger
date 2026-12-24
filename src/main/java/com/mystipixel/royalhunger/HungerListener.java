@@ -9,6 +9,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -43,6 +44,7 @@ public final class HungerListener implements Listener {
 
     private final RoyalHungerPlugin plugin;
     private final EatingWindow eating = new EatingWindow();
+    private final NaturalRegen.Limiter slowRegen = new NaturalRegen.Limiter();
 
     public HungerListener(RoyalHungerPlugin plugin) {
         this.plugin = plugin;
@@ -93,9 +95,31 @@ public final class HungerListener implements Listener {
         }
     }
 
+    // Only the heal that comes from the food bar; potions, beacons, stats and plugins use other reasons.
+    // HIGH so a later plugin can still see the result; a cancelled heal is left alone.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRegain(EntityRegainHealthEvent event) {
+        if (event.getRegainReason() != EntityRegainHealthEvent.RegainReason.SATIATED
+                || !(event.getEntity() instanceof Player player) || !plugin.hungerDisabledIn(player.getWorld())) {
+            return;
+        }
+        switch (plugin.settings().naturalRegen()) {
+            case OFF -> event.setCancelled(true);
+            case SLOW -> {
+                if (!slowRegen.tryHeal(player.getUniqueId(), Bukkit.getCurrentTick())) {
+                    event.setCancelled(true);
+                } else if (event.getAmount() > 1.0) {
+                    event.setAmount(1.0);
+                }
+            }
+            case VANILLA -> { }
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         eating.close(event.getPlayer().getUniqueId());
+        slowRegen.forget(event.getPlayer().getUniqueId());
     }
 
     // A tick later at MONITOR, like respawn: a profile or inventory-sync plugin that restores saved food
@@ -174,6 +198,7 @@ public final class HungerListener implements Listener {
             refresh(player, HungerSettings.FULL_FOOD);
         }
         eating.clear();
+        slowRegen.clear();
     }
 
     private void refreshNextTick(Player player) {

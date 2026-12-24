@@ -22,6 +22,15 @@ mode: blacklist
 # bar is set back to 20 whenever they would lower it.
 full-saturation: false
 
+# How much the full food bar heals where hunger is disabled. Useful when health
+# regeneration comes from stats (EcoSkills and the like) and the pinned bar
+# shouldn't add vanilla healing on top.
+#   vanilla - normal vanilla healing (fast while saturation lasts). (Default.)
+#   slow    - at most 1 HP every 4 seconds, vanilla's rate without saturation.
+#   off     - no healing from the food bar. Potions, beacons, golden apples,
+#             stats and other plugins still heal.
+natural-regen: vanilla
+
 # Whether players can still eat where hunger is disabled.
 # The client refuses to start eating most foods on a full bar (20), which blocks
 # buff foods: EcoItems custom foods, suspicious stew, pufferfish and the like.

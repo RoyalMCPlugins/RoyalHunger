@@ -29,6 +29,11 @@ default only the bar is held, so health regenerates at vanilla's slower food-lev
 choice for a world with combat. Set `full-saturation: true` to hold saturation full as well, which
 means permanent fast (saturated) health regeneration, even while taking damage. That suits a hub.
 
+`natural-regen` sets how much that full bar heals: `vanilla` (the default), `slow` (at most 1 HP every 4
+seconds) or `off` (none, while potions, beacons, golden apples, stats and other plugins still heal). Use
+`slow` or `off` when health regeneration comes from stats, so the pinned bar doesn't add vanilla healing
+on top. With `full-saturation: true`, `slow` and `off` still apply.
+
 Where hunger is disabled, the bar is set back to 20 whenever anything would lower it, so other
 plugins' hunger effects (for example libreforge's `hunger_multiplier` or `lose_hunger`) have no effect
 there.
@@ -90,6 +95,9 @@ allow-eating: true
 
 # foods that never drop the bar (planted, not eaten), unless a plugin made them a custom food
 eating-blacklist: [carrot, potato, sweet_berries, glow_berries]
+
+# vanilla | slow (1 HP per 4 s at most) | off - healing from the full bar
+natural-regen: vanilla
 
 # World names, case-insensitive. Empty list + blacklist = hunger off everywhere.
 # * is a wildcard: garden_* matches garden_1, garden_spawn, ...

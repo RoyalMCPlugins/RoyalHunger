@@ -26,6 +26,11 @@ status:
   eating: "&7Eating where hunger is off: %eating%&7."
   eating-allowed: "&aallowed &7(bar drops to 19 while a food is being eaten)"
   eating-blocked: "&conly always-edible foods &7(bar pinned at 20)"
+  # %regen% is regen-vanilla, regen-slow or regen-off
+  regen: "&7Healing from the food bar: %regen%&7."
+  regen-vanilla: "&fvanilla"
+  regen-slow: "&fslow &7(1 HP every 4 seconds at most)"
+  regen-off: "&coff &7(other healing still works)"
   # Shown to players only. %state% is disabled or active, %listed% is listed or not-listed.
   world: "&7This world (&f%world%&7): hunger is %state%&7, %listed% in the %mode%."
   disabled: "&adisabled"
