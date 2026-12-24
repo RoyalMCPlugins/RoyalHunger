@@ -56,7 +56,7 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         if (!HungerSettings.isKnownMode(mode)) {
             getLogger().warning("mode '" + mode + "' is not 'blacklist' or 'whitelist', defaulting to blacklist.");
         }
-        this.settings = HungerSettings.of(mode,
+        HungerSettings loaded = HungerSettings.of(mode,
                 getConfig().getBoolean("full-saturation", false),
                 getConfig().getBoolean("allow-eating", true),
                 stringList("worlds"),
@@ -66,8 +66,9 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         if (naturalRegen == null) {
             getLogger().warning("natural-regen '" + regen + "' is not 'vanilla', 'slow' or 'off', defaulting to vanilla.");
         }
-        this.settings = settings.withNaturalRegen(naturalRegen);
-        for (String name : settings.eatingBlacklist()) {
+        // one write, so the bStats thread never sees a half-built copy
+        this.settings = loaded.withNaturalRegen(naturalRegen);
+        for (String name : loaded.eatingBlacklist()) {
             Material material = Material.matchMaterial(name);
             if (material == null) {
                 getLogger().warning("eating-blacklist entry '" + name + "' is not a known item.");
@@ -77,9 +78,9 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         }
         // a config.yml from before the list existed gets the shipped list without showing it; a blank
         // "eating-blacklist:" is dropped by the YAML loader, so it lands here too
-        if (!getConfig().contains("eating-blacklist", true) && settings.allowEating()) {
+        if (!getConfig().contains("eating-blacklist", true) && loaded.allowEating()) {
             getLogger().info("config.yml has no eating-blacklist, so the default applies: "
-                    + String.join(", ", settings.eatingBlacklist().stream().sorted().toList())
+                    + String.join(", ", loaded.eatingBlacklist().stream().sorted().toList())
                     + " never drop the bar. Add 'eating-blacklist: []' to let them be eaten.");
         }
     }

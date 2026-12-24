@@ -198,6 +198,7 @@ public final class HungerListener implements Listener {
             refresh(player, HungerSettings.FULL_FOOD);
         }
         eating.clear();
+        slowRegen.clear();
     }
 
     private void refreshNextTick(Player player) {
