@@ -100,8 +100,10 @@ World names are matched case-insensitively, `*` matches any run of characters, a
 restart. A single world can also be given as `worlds: world_hardcore`. After a reload, names without `*`
 that match no loaded world are listed, to catch typos.
 
-Upgrading from 2026.50.0 or earlier: a `config.yml` that already sets `full-saturation: true` keeps it.
-Only new installs start with it off.
+Upgrading from an earlier version: a `config.yml` that sets `full-saturation: true` keeps it, and new
+installs start with it off (a file with no `full-saturation` line now means off). An older `config.yml`
+has no `eating-blacklist` line, so the default list applies and the plugin says so in the log at
+startup; add `eating-blacklist: []` to let every food be eaten as before.
 
 The command output is in `messages.yml`. A line missing from your copy uses the plugin's built-in default.
 

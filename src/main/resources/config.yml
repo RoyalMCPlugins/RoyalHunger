@@ -40,7 +40,7 @@ allow-eating: true
 # eaten if a plugin changed its food or consumable component (a custom buff food
 # built on a carrot, say); a custom item that only reuses the vanilla food, such
 # as a compacted "enchanted carrot", stays uneaten. Item names, case-insensitive.
-# Use [] to let every food be eaten.
+# Use [] to let every food be eaten (a blank value brings back this default list).
 eating-blacklist:
   - carrot
   - potato

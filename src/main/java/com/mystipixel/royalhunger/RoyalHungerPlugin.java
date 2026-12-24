@@ -62,9 +62,19 @@ public final class RoyalHungerPlugin extends JavaPlugin {
                 stringList("worlds"),
                 stringList("eating-blacklist"));
         for (String name : settings.eatingBlacklist()) {
-            if (Material.matchMaterial(name) == null) {
+            Material material = Material.matchMaterial(name);
+            if (material == null) {
                 getLogger().warning("eating-blacklist entry '" + name + "' is not a known item.");
+            } else if (!material.isEdible()) {
+                getLogger().warning("eating-blacklist entry '" + name + "' is not a food, so it changes nothing.");
             }
+        }
+        // a config.yml from before the list existed gets the shipped list without showing it; a blank
+        // "eating-blacklist:" is dropped by the YAML loader, so it lands here too
+        if (!getConfig().contains("eating-blacklist", true) && settings.allowEating()) {
+            getLogger().info("config.yml has no eating-blacklist, so the default applies: "
+                    + String.join(", ", settings.eatingBlacklist().stream().sorted().toList())
+                    + " never drop the bar. Add 'eating-blacklist: []' to let them be eaten.");
         }
     }
 
