@@ -1,8 +1,8 @@
 package com.mystipixel.royalhunger;
 
+import com.mystipixel.royalcommon.text.Colors;
 import com.mystipixel.royalcommon.config.BadYamlException;
 import com.mystipixel.royalcommon.config.ConfigFile;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -59,7 +59,7 @@ final class MessageManager {
      */
     public String get(String key, String... replacements) {
         String raw = raw(key);
-        return raw == null ? "" : fill(ChatColor.translateAlternateColorCodes('&', raw), replacements);
+        return raw == null ? "" : fill(Colors.legacy(raw), replacements);
     }
 
     public void send(CommandSender target, String key, String... replacements) {
