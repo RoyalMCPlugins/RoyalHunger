@@ -1,4 +1,4 @@
-# RoyalHunger messages (the /royalhunger command). Colour codes use &. Placeholders look like %label%.
+# RoyalHunger messages (the /royalhunger command). Colour codes use & (and &#RRGGBB). Placeholders look like %label%.
 # A key missing from this file falls back to the plugin's built-in default.
 # Set a line to "" to hide it.
 
