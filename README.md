@@ -62,6 +62,12 @@ carrot works, while a compacted crop item that only reuses the vanilla carrot st
 
 Players are topped off when they join, respawn, change world, and when the config is reloaded.
 
+Inventory-sync plugins can load a player's saved food some seconds after they join. For
+`late-restore-seconds` after a join (10 by default, 0 switches it off), the first food level below 19 is taken
+for that, and the bar is filled again. It happens once per join, and outside that time a level another plugin
+sets is left alone until the player's hunger next changes. With `restore-on-leave` on, that first level is also
+remembered as the player's own hunger. If a plugin lowers food on purpose right after a join, set it to 0.
+
 ### Worlds with normal hunger
 
 By default a player who goes back to a world with normal hunger arrives with a full bar, which makes a trip
@@ -132,6 +138,9 @@ world-rules:
 
 # true - players come back to a normal-hunger world as hungry as they left it
 restore-on-leave: false
+
+# seconds after a join in which a low bar loaded late by a sync plugin is filled again, 0 = off
+late-restore-seconds: 10
 
 # true - players with royalhunger.bypass keep normal hunger everywhere
 bypass-permission: false

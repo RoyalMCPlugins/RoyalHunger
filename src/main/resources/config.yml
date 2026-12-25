@@ -82,6 +82,14 @@ world-rules: []
 #           free meal. Remembered through relogs; dying resets it as in vanilla.
 restore-on-leave: false
 
+# Inventory-sync plugins can load a player's saved food a few seconds after they
+# join, which would leave a low bar where hunger is disabled. For this many
+# seconds after a join, the first food level below 19 is taken for that and the
+# bar is filled again. After that a level another plugin sets is left alone until
+# the player's hunger next changes. If a plugin lowers food on purpose right after a
+# join, set this to 0 to switch it off (300 at most).
+late-restore-seconds: 10
+
 # true - players with the permission royalhunger.bypass keep normal hunger
 #        everywhere. Off by default, as a '*' permission includes it.
 bypass-permission: false
