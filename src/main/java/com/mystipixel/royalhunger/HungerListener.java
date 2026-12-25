@@ -49,6 +49,7 @@ public final class HungerListener implements Listener {
     private final RoyalHungerPlugin plugin;
     private final EatingWindow eating = new EatingWindow();
     private final NaturalRegen.Limiter slowRegen = new NaturalRegen.Limiter();
+    private final JoinWindow joins = new JoinWindow();
     private final HungerMemory memory;
 
     public HungerListener(RoyalHungerPlugin plugin) {
@@ -70,6 +71,10 @@ public final class HungerListener implements Listener {
         }
         if (!plugin.manages(player)) {
             return;
+        }
+        if (restoredLate(player)) {
+            // hunger can change before the refresh has seen the late level, which must still be remembered
+            settle(player, false);
         }
         event.setFoodLevel(targetFood(player));
         if (rules(player).fullSaturation()) {
@@ -131,6 +136,7 @@ public final class HungerListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         eating.close(event.getPlayer().getUniqueId());
         slowRegen.forget(event.getPlayer().getUniqueId());
+        joins.close(event.getPlayer().getUniqueId());
         memory.respawned(event.getPlayer().getUniqueId());
     }
 
@@ -140,29 +146,33 @@ public final class HungerListener implements Listener {
     }
 
     // A tick later at MONITOR, like respawn: a profile or inventory-sync plugin that restores saved food
-    // on join (RoyalSkyblock does, at NORMAL) would otherwise undo the top-off.
+    // on join (RoyalSkyblock does, at NORMAL) would otherwise undo the top-off. One that loads from a slow
+    // database restores it later still, so the join window opens here and the refresh watches it.
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         if (event.getPlayer().isDead()) {
             memory.died(event.getPlayer());
         }
-        settleNextTick(event.getPlayer());
+        settleNextTick(event.getPlayer(), true);
     }
 
     // During the event the player is still in the world they died in, and vanilla resets their food
     // once it returns, so top off a tick later, when they are standing in the respawn world.
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent event) {
-        settleNextTick(event.getPlayer());
+        settleNextTick(event.getPlayer(), false);
     }
 
-    private void settleNextTick(Player player) {
+    private void settleNextTick(Player player, boolean joined) {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) {
                 if (!player.isDead()) {
                     memory.respawned(player.getUniqueId());
                 }
                 settle(player, true);
+                if (joined) {
+                    joins.open(player.getUniqueId(), Bukkit.getCurrentTick(), plugin.settings().lateRestoreTicks());
+                }
             }
         });
     }
@@ -206,6 +216,10 @@ public final class HungerListener implements Listener {
         HungerSettings settings = plugin.settings();
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             if (plugin.manages(player)) {
+                if (restoredLate(player)) {
+                    // a bar held here is never this low, so this is the hunger they had elsewhere
+                    settle(player, false);
+                }
                 refresh(player, targetFood(player));
                 holdSaturation(player);
             } else if (settings.bypassPermission() && !plugin.isLocked()) {
@@ -214,6 +228,12 @@ public final class HungerListener implements Listener {
             }
         }
         eating.prune(Bukkit.getCurrentTick());
+        joins.prune(Bukkit.getCurrentTick());
+    }
+
+    private boolean restoredLate(Player player) {
+        return player.getFoodLevel() < HungerSettings.EDIBLE_FOOD && !player.isDead()
+                && joins.use(player.getUniqueId(), Bukkit.getCurrentTick());
     }
 
     // Only at a full bar: at 19 the player is eating and vanilla heals at the slow rate anyway.

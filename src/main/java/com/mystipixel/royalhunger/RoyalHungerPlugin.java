@@ -113,8 +113,8 @@ public final class RoyalHungerPlugin extends JavaPlugin {
             mode = settings.modeName();
         }
         HungerSettings loaded = HungerSettings.of(mode,
-                getConfig().getBoolean("full-saturation", false),
-                getConfig().getBoolean("allow-eating", true),
+                bool("full-saturation", false, problems),
+                bool("allow-eating", true, problems),
                 stringList("worlds"),
                 stringList("eating-blacklist"));
         String regen = getConfig().getString("natural-regen", "vanilla");
@@ -128,8 +128,9 @@ public final class RoyalHungerPlugin extends JavaPlugin {
         // one write, so the bStats thread never sees a half-built copy
         this.settings = loaded.withNaturalRegen(naturalRegen)
                 .withWorldRules(WorldRule.parse(getConfig().getMapList("world-rules"), problems))
-                .withRestoreOnLeave(getConfig().getBoolean("restore-on-leave", false))
-                .withBypassPermission(getConfig().getBoolean("bypass-permission", false));
+                .withRestoreOnLeave(bool("restore-on-leave", false, problems))
+                .withBypassPermission(bool("bypass-permission", false, problems))
+                .withLateRestoreSeconds(lateRestoreSeconds(problems));
         for (String name : loaded.eatingBlacklist()) {
             Material material = Material.matchMaterial(name);
             if (material == null) {
@@ -144,6 +145,28 @@ public final class RoyalHungerPlugin extends JavaPlugin {
                     + String.join(", ", loaded.eatingBlacklist().stream().sorted().toList())
                     + " never drop the bar. Add 'eating-blacklist: []' to let them be eaten.");
         }
+    }
+
+    private boolean bool(String path, boolean fallback, Consumer<String> problems) {
+        if (getConfig().isSet(path) && !getConfig().isBoolean(path)) {
+            problems.accept(path + " '" + getConfig().get(path) + "' is not true or false, using " + fallback + ".");
+        }
+        return getConfig().getBoolean(path, fallback);
+    }
+
+    private int lateRestoreSeconds(Consumer<String> problems) {
+        String path = "late-restore-seconds";
+        int fallback = HungerSettings.DEFAULT_LATE_RESTORE_SECONDS;
+        if (getConfig().isSet(path) && !getConfig().isInt(path)) {
+            problems.accept(path + " '" + getConfig().get(path) + "' is not a whole number, using " + fallback + ".");
+            return fallback;
+        }
+        int seconds = getConfig().getInt(path, fallback);
+        if (seconds < 0 || seconds > HungerSettings.MAX_LATE_RESTORE_SECONDS) {
+            problems.accept(path + " " + seconds + " is outside 0 to " + HungerSettings.MAX_LATE_RESTORE_SECONDS
+                    + ", using the nearest of the two.");
+        }
+        return seconds;
     }
 
     // also takes a single value ("worlds: world_hardcore"), which getStringList would read as an empty list

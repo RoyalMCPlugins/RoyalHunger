@@ -12,6 +12,8 @@ final class HungerSettings {
     static final int FULL_FOOD = 20;
     // the client only starts eating a food without can_always_eat below 20, and 19 still allows slow regen
     static final int EDIBLE_FOOD = 19;
+    static final int DEFAULT_LATE_RESTORE_SECONDS = 10;
+    static final int MAX_LATE_RESTORE_SECONDS = 300;
 
     /**
      * What applies in one world.
@@ -35,9 +37,11 @@ final class HungerSettings {
     private final Set<String> eatingBlacklist; // lower-cased material keys, without the minecraft: namespace
     private final boolean restoreOnLeave;
     private final boolean bypassPermission;
+    private final int lateRestoreSeconds;
 
     private HungerSettings(boolean whitelist, WorldList worlds, Rules global, List<WorldRule> worldRules,
-                           Set<String> eatingBlacklist, boolean restoreOnLeave, boolean bypassPermission) {
+                           Set<String> eatingBlacklist, boolean restoreOnLeave, boolean bypassPermission,
+                           int lateRestoreSeconds) {
         this.whitelist = whitelist;
         this.worlds = worlds;
         this.global = global;
@@ -45,6 +49,7 @@ final class HungerSettings {
         this.eatingBlacklist = Set.copyOf(eatingBlacklist);
         this.restoreOnLeave = restoreOnLeave;
         this.bypassPermission = bypassPermission;
+        this.lateRestoreSeconds = lateRestoreSeconds;
     }
 
     static HungerSettings of(String mode, boolean fullSaturation, Collection<String> worldNames) {
@@ -66,25 +71,36 @@ final class HungerSettings {
             }
         }
         return new HungerSettings(isWhitelist(mode), WorldList.of(worldNames),
-                new Rules(fullSaturation, allowEating, NaturalRegen.VANILLA), List.of(), noEating, false, false);
+                new Rules(fullSaturation, allowEating, NaturalRegen.VANILLA), List.of(), noEating, false, false,
+                DEFAULT_LATE_RESTORE_SECONDS);
     }
 
     /** A copy with another natural-regen mode; null keeps vanilla. */
     HungerSettings withNaturalRegen(NaturalRegen mode) {
         Rules rules = new Rules(global.fullSaturation(), global.allowEating(), mode == null ? NaturalRegen.VANILLA : mode);
-        return new HungerSettings(whitelist, worlds, rules, worldRules, eatingBlacklist, restoreOnLeave, bypassPermission);
+        return new HungerSettings(whitelist, worlds, rules, worldRules, eatingBlacklist, restoreOnLeave, bypassPermission,
+                lateRestoreSeconds);
     }
 
     HungerSettings withWorldRules(List<WorldRule> rules) {
-        return new HungerSettings(whitelist, worlds, global, rules, eatingBlacklist, restoreOnLeave, bypassPermission);
+        return new HungerSettings(whitelist, worlds, global, rules, eatingBlacklist, restoreOnLeave, bypassPermission,
+                lateRestoreSeconds);
     }
 
     HungerSettings withRestoreOnLeave(boolean restore) {
-        return new HungerSettings(whitelist, worlds, global, worldRules, eatingBlacklist, restore, bypassPermission);
+        return new HungerSettings(whitelist, worlds, global, worldRules, eatingBlacklist, restore, bypassPermission,
+                lateRestoreSeconds);
     }
 
     HungerSettings withBypassPermission(boolean bypass) {
-        return new HungerSettings(whitelist, worlds, global, worldRules, eatingBlacklist, restoreOnLeave, bypass);
+        return new HungerSettings(whitelist, worlds, global, worldRules, eatingBlacklist, restoreOnLeave, bypass,
+                lateRestoreSeconds);
+    }
+
+    /** Zero or less switches the late correction off. */
+    HungerSettings withLateRestoreSeconds(int seconds) {
+        return new HungerSettings(whitelist, worlds, global, worldRules, eatingBlacklist, restoreOnLeave,
+                bypassPermission, Math.clamp(seconds, 0, MAX_LATE_RESTORE_SECONDS));
     }
 
     /** "minecraft:Sweet_Berries " and "SWEET_BERRIES" both become "sweet_berries"; blank gives null. */
@@ -144,6 +160,11 @@ final class HungerSettings {
 
     boolean restoreOnLeave() {
         return restoreOnLeave;
+    }
+
+    /** How long after a join a low food level is still taken for a late restore. */
+    long lateRestoreTicks() {
+        return lateRestoreSeconds * 20L;
     }
 
     boolean bypassPermission() {

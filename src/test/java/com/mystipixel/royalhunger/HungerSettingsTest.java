@@ -137,4 +137,13 @@ class HungerSettingsTest {
     void duplicateWildcardsAreCountedOnce() {
         assertEquals(1, HungerSettings.of("blacklist", true, List.of("garden_*", "GARDEN_*")).listedCount());
     }
+
+    @Test
+    void lateRestoreSecondsStayWithinTheirLimits() {
+        HungerSettings s = HungerSettings.of("blacklist", true, List.of());
+        assertEquals(200, s.lateRestoreTicks());
+        assertEquals(60, s.withLateRestoreSeconds(3).lateRestoreTicks());
+        assertEquals(0, s.withLateRestoreSeconds(-5).lateRestoreTicks());
+        assertEquals(6000, s.withLateRestoreSeconds(9999).lateRestoreTicks());
+    }
 }
