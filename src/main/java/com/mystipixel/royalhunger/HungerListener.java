@@ -1,5 +1,6 @@
 package com.mystipixel.royalhunger;
 
+import com.mystipixel.royalcommon.profile.Skyblock;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.FoodProperties;
 import org.bukkit.Bukkit;
@@ -19,6 +20,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.UUID;
 
 /**
  * Pins the food level on {@link FoodLevelChangeEvent}. The join, respawn and world-change top-offs
@@ -52,9 +55,9 @@ public final class HungerListener implements Listener {
     private final JoinWindow joins = new JoinWindow();
     private final HungerMemory memory;
 
-    public HungerListener(RoyalHungerPlugin plugin) {
+    HungerListener(RoyalHungerPlugin plugin, Skyblock skyblock) {
         this.plugin = plugin;
-        this.memory = new HungerMemory(plugin);
+        this.memory = new HungerMemory(plugin, skyblock);
     }
 
     // HIGH so we override what most plugins set; a cancelled event means the bar isn't changing anyway.
@@ -181,6 +184,20 @@ public final class HungerListener implements Listener {
     public void onWorldChange(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         settle(player, plugin.manages(player, event.getFrom()));
+    }
+
+    /**
+     * A RoyalSkyblock profile was loaded onto the player, with the food it was saved with. If it was left where
+     * hunger is off that is the full bar held there and its own hunger is remembered with it, so what is
+     * remembered must stay; otherwise the loaded food is its own and nothing is.
+     */
+    void profileLoaded(UUID id) {
+        Player player = plugin.getServer().getPlayer(id);
+        if (player != null && !player.isDead()) {
+            // moved out of a coop in the tick after respawning: the death was the other profile's
+            memory.respawned(id);
+            settle(player, true);
+        }
     }
 
     /**

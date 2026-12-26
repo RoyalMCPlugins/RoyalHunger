@@ -6,6 +6,7 @@ author: Mystipixel
 description: Keeps players' hunger bar full so food never drains, with per-world whitelist/blacklist control.
 softdepend:
   - PlaceholderAPI
+  - RoyalSkyblock
 commands:
   royalhunger:
     description: RoyalHunger admin tools.

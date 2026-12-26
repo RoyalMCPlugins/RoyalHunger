@@ -74,6 +74,10 @@ By default a player who goes back to a world with normal hunger arrives with a f
 to the hub a free meal. With `restore-on-leave: true` they come back as hungry as they left. That is
 remembered through relogs and restarts, and dying resets it as in vanilla.
 
+With [RoyalSkyblock](https://github.com/RoyalMCPlugins/RoyalSkyblock) (2026.52.2 or newer) this is kept per
+profile: switching gives a player the hunger of the profile they switch to. There is nothing to set up, and
+without RoyalSkyblock it is kept per player.
+
 With `bypass-permission: true`, players with `royalhunger.bypass` keep normal hunger everywhere.
 
 ---
