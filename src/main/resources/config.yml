@@ -80,6 +80,7 @@ world-rules: []
 #   false - they come back with a full bar. (Default.)
 #   true  - they come back as hungry as they left, so a trip to the hub isn't a
 #           free meal. Remembered through relogs; dying resets it as in vanilla.
+#           With RoyalSkyblock, each profile has its own.
 restore-on-leave: false
 
 # Inventory-sync plugins can load a player's saved food a few seconds after they

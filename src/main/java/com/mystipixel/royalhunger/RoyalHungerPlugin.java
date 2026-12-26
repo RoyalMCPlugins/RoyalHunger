@@ -3,6 +3,7 @@ package com.mystipixel.royalhunger;
 import com.mystipixel.royalcommon.config.BadYamlException;
 import com.mystipixel.royalcommon.config.ConfigFile;
 import com.mystipixel.royalcommon.config.MissingKeys;
+import com.mystipixel.royalcommon.hooks.RoyalSkyblockHook;
 import com.mystipixel.royalcommon.util.StartupLock;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -54,8 +55,10 @@ public final class RoyalHungerPlugin extends JavaPlugin {
             // Never run on the shipped settings instead: they switch hunger off in every world.
             lock.lock(e.getMessage());
         }
-        listener = new HungerListener(this);
+        RoyalSkyblockHook skyblock = new RoyalSkyblockHook(this);
+        listener = new HungerListener(this, skyblock);
         getServer().getPluginManager().registerEvents(listener, this);
+        skyblock.listen(new ProfileSwitches(listener::profileLoaded));
         // Covers players already online when the plugin is enabled after startup (e.g. by a plugin manager).
         settleOnlinePlayers(Set.of(), true);
         getServer().getScheduler().runTaskTimer(this, listener::refreshOnlinePlayers,
