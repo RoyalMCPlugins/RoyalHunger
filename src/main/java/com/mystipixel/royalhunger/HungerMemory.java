@@ -1,5 +1,6 @@
 package com.mystipixel.royalhunger;
 
+import com.mystipixel.royalcommon.profile.Skyblock;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
@@ -11,16 +12,19 @@ import java.util.UUID;
 
 /**
  * Remembers a player's own hunger while they are where hunger is off, so visiting such a world isn't a free
- * meal. Kept in the player's persistent data, so it survives a relog or restart in between.
+ * meal. Kept in the player's persistent data, or with their RoyalSkyblock profile (see {@link HungerNotes}), so it
+ * survives a relog or restart in between.
  */
 final class HungerMemory {
 
     private final NamespacedKey key;
+    private final HungerNotes notes;
     // died and not yet respawned: vanilla resets their hunger, so what they had at death must not be kept
     private final Set<UUID> dead = new HashSet<>();
 
-    HungerMemory(Plugin plugin) {
+    HungerMemory(Plugin plugin, Skyblock skyblock) {
         this.key = new NamespacedKey(plugin, "saved_hunger");
+        this.notes = new HungerNotes(skyblock, plugin.getLogger());
     }
 
     /** On moving from a world with normal hunger to one without. */
@@ -30,16 +34,16 @@ final class HungerMemory {
     }
 
     boolean remembers(Player player) {
-        return player.getPersistentDataContainer().has(key, PersistentDataType.STRING);
+        return notes.get(player.getUniqueId(), on(player)) != null;
     }
 
     /** On being somewhere with normal hunger: takes the saved values out, and applies them if asked to. */
     void recall(Player player, boolean apply) {
-        String text = player.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+        String text = notes.get(player.getUniqueId(), on(player));
         if (text == null) {
             return;
         }
-        player.getPersistentDataContainer().remove(key);
+        notes.set(player.getUniqueId(), on(player), null);
         SavedHunger saved = SavedHunger.decode(text);
         if (apply && saved != null) {
             player.setFoodLevel(saved.food());
@@ -60,6 +64,24 @@ final class HungerMemory {
     }
 
     private void store(Player player, SavedHunger saved) {
-        player.getPersistentDataContainer().set(key, PersistentDataType.STRING, saved.encode());
+        notes.set(player.getUniqueId(), on(player), saved.encode());
+    }
+
+    private HungerNotes.OnPlayer on(Player player) {
+        return new HungerNotes.OnPlayer() {
+            @Override
+            public String get() {
+                return player.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+            }
+
+            @Override
+            public void set(String text) {
+                if (text == null) {
+                    player.getPersistentDataContainer().remove(key);
+                } else {
+                    player.getPersistentDataContainer().set(key, PersistentDataType.STRING, text);
+                }
+            }
+        };
     }
 }
